@@ -1,0 +1,47 @@
+name: TTS Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Supabase tts_jobs row ID"
+        required: true
+        type: string
+      workers:
+        description: "Assigned concurrent workers for this job"
+        required: false
+        default: "25"
+        type: string
+
+jobs:
+  generate-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run TTS worker
+        env:
+          JOB_ID: ${{ github.event.inputs.job_id }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          FISH_API_KEYS: ${{ secrets.FISH_API_KEYS }}
+          WORKERS_PER_KEY: "5"
+          MAX_WORKERS: ${{ github.event.inputs.workers || '25' }}
+        run: python worker_github.py
